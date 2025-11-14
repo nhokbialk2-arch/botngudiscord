@@ -16,7 +16,7 @@ if (!TOKEN) {
 }
 
 // === CONFIG ===
-const WAIT_BEFORE_SCREEN = 10000;
+const WAIT_BEFORE_SCREEN = 15000; // tăng thêm tí thời gian cho server chậm
 const CACHE_TTL = 60;
 const USE_LOCAL_CHROME = false;
 const LOCAL_CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -51,11 +51,36 @@ async function fetchBattleye(name) {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'
     );
 
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    // Vào trang, đợi network ổn định hơn
+    await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
 
-    // Đợi trang + profile-container xuất hiện
-    await page.waitForSelector('body', { timeout: 8000 }).catch(() => {});
-    await page.waitForSelector('.profile-container', { timeout: 15000 }).catch(() => {});
+    // Đợi body có mặt
+    await page.waitForSelector('body', { timeout: 10000 }).catch(() => {});
+
+    // Đợi profile-container xuất hiện (khung nhân vật / error)
+    await page.waitForSelector('.profile-container', { timeout: 20000 }).catch(() => {});
+
+    // Đợi thêm cho ảnh #profile_picture load xong (hoặc bị ẩn trong case name không tồn tại)
+    await page.waitForFunction(
+      () => {
+        const img = document.querySelector('#profile_picture');
+        if (!img) return true; // không có ảnh thì thôi, tiếp tục
+        const style = window.getComputedStyle(img);
+        // Nếu ảnh đang bị ẩn (ví dụ name không tồn tại) thì cũng cứ cho qua
+        if (
+          style.display === 'none' ||
+          style.visibility === 'hidden' ||
+          style.opacity === '0'
+        ) {
+          return true;
+        }
+        // Ảnh đã load xong
+        return img.complete && img.naturalWidth > 0;
+      },
+      { timeout: 20000 }
+    );
+
+    // Thêm một tí delay nữa cho chắc (có thể giảm xuống 2000–3000 nếu muốn nhanh hơn)
     await new Promise((r) => setTimeout(r, WAIT_BEFORE_SCREEN));
 
     // Đọc trực tiếp text trong #status
