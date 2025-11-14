@@ -61,26 +61,31 @@ async function fetchBattleye(name) {
     await page.waitForSelector('.profile-container', { timeout: 20000 }).catch(() => {});
 
     // Đợi thêm cho ảnh #profile_picture load xong (hoặc bị ẩn trong case name không tồn tại)
-    await page.waitForFunction(
-      () => {
-        const img = document.querySelector('#profile_picture');
-        if (!img) return true; // không có ảnh thì thôi, tiếp tục
-        const style = window.getComputedStyle(img);
-        // Nếu ảnh đang bị ẩn (ví dụ name không tồn tại) thì cũng cứ cho qua
-        if (
-          style.display === 'none' ||
-          style.visibility === 'hidden' ||
-          style.opacity === '0'
-        ) {
-          return true;
-        }
-        // Ảnh đã load xong
-        return img.complete && img.naturalWidth > 0;
-      },
-      { timeout: 20000 }
-    );
+    try {
+      await page.waitForFunction(
+        () => {
+          const img = document.querySelector('#profile_picture');
+          if (!img) return true; // không có ảnh thì thôi, tiếp tục
+          const style = window.getComputedStyle(img);
+          // Nếu ảnh đang bị ẩn (ví dụ name không tồn tại) thì cũng cứ cho qua
+          if (
+            style.display === 'none' ||
+            style.visibility === 'hidden' ||
+            style.opacity === '0'
+          ) {
+            return true;
+          }
+          // Ảnh đã load xong
+          return img.complete && img.naturalWidth > 0;
+        },
+        { timeout: 20000 }
+      );
+    } catch (e) {
+      // Lỗi dạng "detached frame" thì bỏ qua, không cho crash luôn
+      console.warn('waitForFunction error (ignored):', e.message || e);
+    }
 
-    // Thêm một tí delay nữa cho chắc (có thể giảm xuống 2000–3000 nếu muốn nhanh hơn)
+    // Thêm một tí delay nữa cho chắc
     await new Promise((r) => setTimeout(r, WAIT_BEFORE_SCREEN));
 
     // Đọc trực tiếp text trong #status
@@ -152,8 +157,10 @@ async function fetchBattleye(name) {
     };
 
   } catch (err) {
+    console.error('fetchBattleye error:', err);
     await page.close().catch(() => {});
-    return { ok: false, error: err.message || String(err) };
+    // Đừng trả message kỹ thuật cho user nữa
+    return { ok: false, error: 'Hệ thống tra cứu đang gặp lỗi, vui lòng thử lại sau.' };
   }
 }
 
@@ -267,3 +274,4 @@ process.on('uncaughtException', (e) => console.error('UncaughtException:', e));
 
 // === Start Bot ===
 client.login(TOKEN);
+
